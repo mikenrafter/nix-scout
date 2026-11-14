@@ -347,7 +347,10 @@ sync_inputs_from_parent() {
     return 1
   fi
 
-  local plan
+  # stdout is the JSON plan; stderr is kept apart (a Nix wrapper such as
+  # iets prints "falling back to nix" notices there) and only quoted on failure.
+  local plan plan_err
+  plan_err="$(mktemp)"
   if ! plan="$(NIX_SCOUT_SYNC_FLAKE="$(realpath "$flake")" \
       NIX_SCOUT_SYNC_LOCK="$(realpath "$parent_lock")" \
       nix eval --impure --json --expr '
@@ -371,10 +374,12 @@ sync_inputs_from_parent() {
         else [ { inherit name from to; } ];
     in
     builtins.concatMap entry (builtins.attrNames declared)
-  ' 2>&1)"; then
-    echo "nix-scout: failed to compare $flake inputs with the host's: $plan" >&2
+  ' 2>"$plan_err")"; then
+    echo "nix-scout: failed to compare $flake inputs with the host's: $(<"$plan_err")" >&2
+    rm -f -- "$plan_err"
     return 1
   fi
+  rm -f -- "$plan_err"
 
   [[ "$plan" == "[]" ]] && return 0
   if [[ ! -w "$flake" ]]; then

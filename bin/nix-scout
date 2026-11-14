@@ -252,7 +252,9 @@ cmd_inspect() {
     bash "$(_scout_lib materialize-module.sh)" "$mod_dir" 2>/dev/null)"
   inspect_dir="${inspect_dir%%$'\n'*}"
 
-  if ! nix flake show --json --no-write-lock-file "$inspect_dir" >/dev/null 2>&1; then
+  # path: keeps Nix from probing /tmp's ancestors for a git repo (a stray
+  # empty /tmp/.git makes a bare path fail with "could not find repository").
+  if ! nix flake show --json --no-write-lock-file "path:$inspect_dir" >/dev/null 2>&1; then
     echo "Evaluation: failed (run nix flake show --show-trace $mod_dir)" >&2
     rm -rf -- "$inspect_dir"
     return 1

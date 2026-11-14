@@ -185,17 +185,21 @@ cat > "$PROBE_MOD/flake.nix" <<'EOF'
   description = "systemRebuild probe fixture";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   outputs = args: let
-    system = "x86_64-linux";
-    pkgs = args.nixpkgs.legacyPackages.${system};
+    # Every Linux system the suite can run on (nixed is aarch64): the probe
+    # must expose packages.<host system>.scout wherever the test executes.
+    systems = [ "x86_64-linux" "aarch64-linux" ];
     systemRebuild = args.systemRebuild or (
       if builtins.pathExists ./scout-context.nix
       then (import ./scout-context.nix).systemRebuild
       else false
     );
   in {
-    packages.${system}.scout = pkgs.writeText "scout-mode" (
-      if systemRebuild then "rebuild" else "switch"
-    );
+    packages = builtins.listToAttrs (map (system: {
+      name = system;
+      value.scout = args.nixpkgs.legacyPackages.${system}.writeText "scout-mode" (
+        if systemRebuild then "rebuild" else "switch"
+      );
+    }) systems);
   };
 }
 EOF
