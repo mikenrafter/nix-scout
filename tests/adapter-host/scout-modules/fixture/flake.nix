@@ -8,6 +8,9 @@
         options.services.fixture.enable = lib.mkEnableOption "host adapter fixture";
         config = lib.mkIf config.services.fixture.enable {
           environment.etc."fixture-support".text = "baseline";
+          # why: a name only the host declares, so reading it proves the host's
+          #      own `inputs` reached this module through nixosModule(With).
+          environment.etc."fixture-host-input".text = inputs.hostProbe;
           systemd.services.fixture.serviceConfig = {
             Type = "oneshot";
             ExecStart = "${pkgs.coreutils}/bin/true";

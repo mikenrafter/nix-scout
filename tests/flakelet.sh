@@ -215,7 +215,8 @@ if [[ -f "$NS_MODULE" ]]; then
   else
     fail "nixos-module.nix must call m.outputs (inputs // { nix-scout = ...; systemRebuild = true; }) so eval-time and switch-time converge"
   fi
-  if "$GREP" -q '{ nixScout, parent, modulesRel, flakelet, inputs }' "$NS_MODULE"; then
+  # why: 8726cb9 added the optional `exclude`; `inputs` must stay a required arg.
+  if "$GREP" -qE '^\{ nixScout, parent, modulesRel, flakelet, inputs(, exclude \? \[ \])? \}' "$NS_MODULE"; then
     pass "nixos-module.nix constructor accepts the host's inputs attrset"
   else
     fail "nixos-module.nix constructor must accept 'inputs' (the host flake's own resolved inputs)"
@@ -224,19 +225,24 @@ else
   fail "nixos-module.nix not found at $NS_MODULE"
 fi
 
-# ── flake.nix: nixosModule threads hostInputs through ───────────────────────
-echo "-- flake.nix: nixosModule constructor forwards hostInputs --"
+# ── flake.nix: nixosModule threads the host inputs through ───────────────────────
+echo "-- flake.nix: nixosModule constructor forwards the host inputs --"
 NS_FLAKE="$REPO/flake.nix"
 if [[ -f "$NS_FLAKE" ]]; then
-  if "$GREP" -q 'nixosModule = parent: modulesRel: hostInputs:' "$NS_FLAKE"; then
-    pass "flake.nix's nixosModule takes parent, modulesRel, and hostInputs"
+  # why: the arg name is free (8726cb9 renamed hostInputs -> inputs); the arity
+  #      is the contract phoe-nix's hosts/void.nix calls. The behavioural pin is
+  #      tests/host-module.nix (flake check host-module).
+  if "$GREP" -qE 'nixosModule = parent: modulesRel: [A-Za-z]+:' "$NS_FLAKE"; then
+    pass "flake.nix's nixosModule takes parent, modulesRel, and the host inputs"
   else
-    fail "flake.nix's nixosModule must be a 3-arg curried function: parent modulesRel hostInputs"
+    fail "flake.nix's nixosModule must be a 3-arg curried function: parent modulesRel <host inputs>"
   fi
-  if "$GREP" -q 'inputs = hostInputs' "$NS_FLAKE"; then
-    pass "flake.nix forwards hostInputs into nixos-module.nix as 'inputs'"
+  # Two hops: nixosModule -> nixosModuleWith -> nixos-module.nix's 'inputs' arg.
+  if "$GREP" -qE 'self\.nixosModuleWith \{ inherit parent modulesRel inputs; \}' "$NS_FLAKE" \
+    && "$GREP" -qE 'inherit parent modulesRel flakelet inputs( exclude)?;' "$NS_FLAKE"; then
+    pass "flake.nix forwards the host inputs into nixos-module.nix as 'inputs'"
   else
-    fail "flake.nix must forward hostInputs into nixos-module.nix's 'inputs' arg"
+    fail "flake.nix must forward the host inputs (nixosModule -> nixosModuleWith -> nixos-module.nix's 'inputs' arg)"
   fi
 else
   fail "flake.nix not found at $NS_FLAKE"
