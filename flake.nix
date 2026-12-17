@@ -150,6 +150,7 @@
           bash "$NIX_SCOUT_ROOT/tests/flakelet.sh"
           bash "$NIX_SCOUT_ROOT/tests/completions.sh"
           bash "$NIX_SCOUT_ROOT/tests/plugin-shim.sh"
+          bash "$NIX_SCOUT_ROOT/tests/agent-skill.sh"
           touch $out
         '';
 
