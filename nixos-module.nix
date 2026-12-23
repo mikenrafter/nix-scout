@@ -295,6 +295,16 @@ in
 
   nixpkgs.overlays = [ nixScout.overlays.default ];
 
+  # Login shells rebuild PATH from /etc/profile and never read the Home Manager
+  # session path, so a scout tool lost to its older prebuilt copy in the system
+  # profile (2026-12-22: `bash -lc` in a T3 Codex child ran the system `tq`).
+  # Put the user's scout profile first for every login shell.
+  environment.extraInit = lib.mkAfter ''
+    if [ -n "''${USER:-}" ] && [ -d "/nix/var/nix/profiles/per-user/''$USER/nix-scout/bin" ]; then
+      export PATH="/nix/var/nix/profiles/per-user/''$USER/nix-scout/bin:$PATH"
+    fi
+  '';
+
   # RegisterCommand shim (help + NIX_GET_COMPLETIONS). Append so we do not
   # clobber other plugins (e.g. nix-tarmac).
   nix.settings.plugin-files = lib.mkAfter [
