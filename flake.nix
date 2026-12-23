@@ -146,6 +146,7 @@
           bash "$NIX_SCOUT_ROOT/tests/module-mode.sh"
           bash "$NIX_SCOUT_ROOT/tests/path-session.sh"
           bash "$NIX_SCOUT_ROOT/tests/activation-clear.sh"
+          bash "$NIX_SCOUT_ROOT/tests/status-after-rebuild.sh"
           bash "$NIX_SCOUT_ROOT/tests/activation-home-files.sh"
           bash "$NIX_SCOUT_ROOT/tests/flakelet.sh"
           bash "$NIX_SCOUT_ROOT/tests/completions.sh"

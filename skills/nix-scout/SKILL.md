@@ -3,8 +3,9 @@ name: nix-scout
 description: >-
   Use before running nix-scout (update, switch, build, status, clear), when
   installing or activating a scout module, when a tool from a scout module is
-  missing from PATH or still resolves to /run/current-system, or when deciding
-  how a change to a flake input reaches a scout module.
+  missing from PATH or resolves to /run/current-system, after a nixos-rebuild
+  when the scout profile looks empty, or when deciding how a change to a flake
+  input reaches a scout module.
 ---
 
 # nix-scout
@@ -42,6 +43,26 @@ module in place, so name only the modules you changed. Sudo is needed only
 when the profile directory is not writable or a flakelet service must be
 registered.
 
+## After a nixos-rebuild: an empty scout profile is expected
+
+A rebuild folds every scout module into the system, then its activation
+clears the scout profile on purpose (`nix-scout-clear` in the NixOS module,
+once per system generation). So right after a rebuild:
+
+- `nix-scout status` shows no active scouts and
+  `/nix/var/nix/profiles/per-user/$USER/` may be empty. Nothing was lost.
+- Tools resolve to `/run/current-system/sw/bin`, and those are the new
+  copies. Check by store hash, not by location: `readlink -f "$(command -v
+  <tool>)"` should match the path you installed or the host lock builds.
+- Bash and zsh add the scout `bin/` only while the profile exists; fish adds
+  it unconditionally. Either way the system copy is current.
+- `home-files/` are re-applied over local edits (a module's Nix baseline
+  wins). The previous file is kept in
+  `~/.local/state/nix-scout/diffs/`; restore from there only if the owner
+  asks.
+
+Switch a module again only to try something newer than the rebuild.
+
 ## Do not
 
 - Do not pass `--override-input` to `switch` to reach an unpublished change.
@@ -52,8 +73,10 @@ registered.
 - Do not run `nix-scout clear` to refresh one module. It removes the whole
   scout profile, its gc-roots and the shell snippets; afterwards switch every
   module you still want.
-- A tool resolving to `/run/current-system` is not a reason to rebuild the
-  system. It means its scout module is not active: switch that module.
+- Do not treat a tool resolving to `/run/current-system` as stale. After a
+  rebuild it is the current copy (compare store hashes). Without a rebuild
+  since your switch, it means that scout module is not active: switch it.
+  Either way it is not a reason to rebuild.
 
 `nix-scout build <module>` builds without applying, for a check before a
 switch. `nix-scout list` shows the modules and their facets.

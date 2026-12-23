@@ -576,6 +576,22 @@ cmd_switch() {
   return $rc
 }
 
+# An empty scout profile right after a rebuild is by design: the rebuild folds
+# every scout module into the system and its activation clears the profile.
+# Say so, so nobody reads "(none)" as lost installs.
+_status_after_rebuild() {
+  local marker="${NIX_SCOUT_CLEAR_MARKER:-/var/lib/nix-scout/clear/${_SCOUT_USER}}"
+  local current="${NIX_SCOUT_CURRENT_SYSTEM:-/run/current-system}"
+  [[ -f "$marker" ]] || return 0
+  local cleared now
+  cleared="$(cat "$marker" 2>/dev/null)"
+  now="$(readlink -f "$current" 2>/dev/null || true)"
+  [[ -n "$cleared" && "$cleared" == "$now" ]] || return 0
+  echo "  The rebuild to $cleared cleared the scout profile on purpose."
+  echo "  Scout modules now come from the system: compare store hashes with"
+  echo "  readlink -f \"\$(command -v <tool>)\". Switch a module only to try a newer one."
+}
+
 cmd_status() {
   echo "=== nix-scout status ==="
   echo "Profile: $NIX_SCOUT_PROFILE"
@@ -590,9 +606,10 @@ cmd_status() {
       printf '  %s → %s\n' "$name" "$dest"
       found=1
     done < <(find "$NIX_SCOUT_GCROOTS" -mindepth 1 -maxdepth 1 -print0 2>/dev/null || true)
-    [[ "$found" -eq 1 ]] || echo "  (none)"
+    [[ "$found" -eq 1 ]] || { echo "  (none)"; _status_after_rebuild; }
   else
     echo "  (none)"
+    _status_after_rebuild
   fi
 
   echo "Flakelet Services:"
